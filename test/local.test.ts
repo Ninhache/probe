@@ -85,12 +85,12 @@ describe("dashboard preferences in local.yml", () => {
   it("leaves no copy of the file behind, written or not", async () => {
     const paths = await tempProject(CONFIG);
     await writeDashboardPreferences(paths, { interval: 5 });
-    expect(await readdir(paths.dir)).toEqual(["config.yml", "local.yml"]);
+    expect(await readdir(paths.dir)).toEqual([".gitignore", "config.yml", "local.yml"]);
 
     const blocked = await tempProject(CONFIG);
     await mkdir(blocked.local);
     await expect(writeDashboardPreferences(blocked, { interval: 5 })).rejects.toThrow();
-    expect(await readdir(blocked.dir)).toEqual(["config.yml", "local.yml"]);
+    expect(await readdir(blocked.dir)).toEqual([".gitignore", "config.yml", "local.yml"]);
   });
 
   it.each([

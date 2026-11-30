@@ -26,10 +26,10 @@ describe.skipIf(!hasPython())("a command outside a project, on a terminal", () =
     expect(await readFile(config, "utf8")).toContain("api");
   });
 
-  it("should add the .gitignore entries when the answer is yes", async () => {
+  it("should ignore local.yml from .probe/ when the answer is yes", async () => {
     const { root } = await outsideProject(["ls"], `y${ENTER}`);
 
-    expect(await readFile(join(root, ".gitignore"), "utf8")).toContain(".probe/local.yml");
+    expect(await readFile(join(root, ".probe", ".gitignore"), "utf8")).toContain("\nlocal.yml\n");
   });
 
   it("should keep the current message and exit code when Enter is pressed alone", async () => {

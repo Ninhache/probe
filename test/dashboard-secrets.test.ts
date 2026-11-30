@@ -37,7 +37,7 @@ describe.skipIf(!hasPython())("a secret typed in the dashboard", () => {
     expect(await read(join(paths.root, "Makefile"))).not.toContain(SECRET);
     expect(await read(paths.local)).toContain(`API_TOKEN: ${SECRET}`);
     await expectMode(paths.local, 0o600);
-    expect(await read(join(paths.root, ".gitignore"))).toContain(".probe/local.yml");
+    expect(await read(join(paths.dir, ".gitignore"))).toContain("\nlocal.yml\n");
   });
 
   it("should take the value of a variable from the panel, never drawn", async () => {

@@ -11,6 +11,10 @@ Everything lives in `.probe/`, at the root of your project.
 
 Never put secrets in `config.yml`, `lock.yml` or `envs/`: use a [variable](features/headers.md).
 
+`local.yml` and the `*.bak.yml` backups are ignored by `.probe/.gitignore`, which probe writes at `probe init` and
+before it first writes `local.yml`. It never writes over one that is already there, and never touches the `.gitignore`
+at the root of your project, so a root `.gitignore` written as an allowlist only needs `!/.probe/`.
+
 ## Editor support
 
 `probe init` starts `config.yml` with a link to its JSON Schema. Since 0.24.0.

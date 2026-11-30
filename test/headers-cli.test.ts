@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -220,13 +220,26 @@ describe("probe var", () => {
     expect(await config(root)).not.toContain(SECRET);
   });
 
-  it("ignores local.yml in git before writing it, in a project that did not", async () => {
+  it("should ignore local.yml from .probe/ when a project made before has no such file", async () => {
     const root = await project();
+    await rm(join(root, ".probe", ".gitignore"));
     await writeFile(join(root, ".gitignore"), "node_modules\n");
 
     await probe(root, ["var", "API_KEY"], { stdin: SECRET });
 
-    expect(await readFile(join(root, ".gitignore"), "utf8")).toContain(".probe/local.yml");
+    expect(await readFile(join(root, ".probe", ".gitignore"), "utf8")).toContain("\nlocal.yml\n");
+    expect(await readFile(join(root, ".gitignore"), "utf8")).toBe("node_modules\n");
+  });
+
+  it("should never rewrite a .gitignore of .probe/ that is already there", async () => {
+    const root = await project();
+    await writeFile(join(root, ".probe", ".gitignore"), "local.yml\nmine.yml\n");
+
+    await probe(root, ["var", "API_KEY"], { stdin: SECRET });
+
+    expect(await readFile(join(root, ".probe", ".gitignore"), "utf8")).toBe(
+      "local.yml\nmine.yml\n",
+    );
   });
 
   it("lists the variables and where they are set, never their value", async () => {
