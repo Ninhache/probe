@@ -7,6 +7,7 @@ import type { ProbePaths } from "../src/config/discovery";
 import { environmentPaths } from "../src/config/environments";
 import { loadConfig, saveConfig } from "../src/config/loader";
 import type { RawConfig } from "../src/config/migrations";
+import { environmentSource } from "../src/dashboard/sources";
 import { tempProject } from "./helpers";
 
 const AT = ".probe/envs/acme.yml";
@@ -303,5 +304,23 @@ describe("writing a service of an environment with a base", () => {
     });
 
     expect(result).toBeNull();
+  });
+});
+
+describe("an environment read by the dashboard", () => {
+  it("says which services and keys come from its base", async () => {
+    const paths = await withBase({
+      "bases/common.yml":
+        "schemaVersion: 1\nservices:\n  sso: { port: 9000 }\n  api: { path: /h }\n",
+      "envs/acme.yml":
+        "schemaVersion: 1\nextends: common\nservices:\n  api: { port: 4000 }\n  own: { port: 1 }\n",
+    });
+
+    const { origins } = await environmentSource(paths, "acme", {}).load();
+
+    expect(origins).toEqual({
+      sso: "from .probe/bases/common.yml",
+      api: "path from .probe/bases/common.yml",
+    });
   });
 });
