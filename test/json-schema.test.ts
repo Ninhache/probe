@@ -4,7 +4,8 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
-import { CURRENT_SCHEMA_VERSION, schemas } from "../src/config/schema";
+import { EXTENDS_KEY, SKIP_KEY } from "../src/config/base";
+import { CURRENT_SCHEMA_VERSION, SERVICE_NAME_PATTERN, schemas } from "../src/config/schema";
 import { configJsonSchemaUrl } from "../src/constants";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -12,12 +13,34 @@ const ROOT = resolve(import.meta.dirname, "..");
 // Input mode: the file describes what a person writes, defaults still optional.
 function jsonSchemaOf(version: number) {
   const { $schema, ...rest } = z.toJSONSchema(schemas[version] as z.ZodType, { io: "input" });
+  if (version === CURRENT_SCHEMA_VERSION) withBaseKeys(rest);
   return {
     $schema,
     $id: configJsonSchemaUrl(version),
     title: `probe config.yml, schemaVersion ${version}`,
     ...rest,
   };
+}
+
+// An environment file is written like config.yml, plus a base and the services it leaves out: the loader takes
+// both keys out before zod reads the file, so they are added here, where an editor reads them.
+function withBaseKeys(schema: Record<string, unknown>) {
+  const properties = schema.properties as Record<string, Record<string, unknown>>;
+  properties[EXTENDS_KEY] = {
+    type: "string",
+    pattern: SERVICE_NAME_PATTERN.source,
+    description: "The base this environment file is merged on: .probe/bases/<name>.yml.",
+  };
+  const services = properties.services?.anyOf as {
+    additionalProperties?: { properties: object };
+  }[];
+  for (const service of services ?? []) {
+    if (!service.additionalProperties) continue;
+    service.additionalProperties.properties = {
+      ...service.additionalProperties.properties,
+      [SKIP_KEY]: { const: true, description: "Leaves out the service of the base, here." },
+    };
+  }
 }
 
 // zod writes `format: starts_with` next to the pattern that checks it.
