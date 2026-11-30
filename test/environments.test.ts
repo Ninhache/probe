@@ -208,6 +208,29 @@ describe("probe check --env", () => {
     expect(result.stdout + result.stderr).not.toContain(SECRET);
   });
 
+  it("never sends one environment the value local.yml keeps for another", async () => {
+    const keyed = (path: string) =>
+      config(
+        `  api:\n    host: 127.0.0.1\n    port: ${port}\n    path: ${path}\n    headers:\n      X-Api-Key: \${API_KEY}\n`,
+      );
+    const paths = await project({ "acme.yml": keyed("/prod"), "globex.yml": keyed("/prod") });
+    await writeFile(paths.local, `envs:\n  acme:\n    variables:\n      API_KEY: ${SECRET}\n`);
+
+    const globex = await probe(paths.root, ["check", "--env", "globex", "--json"]);
+
+    expect(globex.code).toBe(1);
+    expect(seen).toEqual([]);
+    expect(JSON.parse(globex.stdout)[0]).toMatchObject({
+      ok: false,
+      error: "API_KEY is not set",
+      hint: "set it for this machine: probe var API_KEY --env globex (or export it)",
+    });
+    expect(globex.stdout + globex.stderr).not.toContain(SECRET);
+    // The same file under the name it was set for does get the value: the setup is not what blocks it.
+    expect((await probe(paths.root, ["check", "--env", "acme"])).code).toBe(0);
+    expect(seen).toEqual(["/prod"]);
+  });
+
   it("sends the exported value, and shows it nowhere", async () => {
     const { root } = await twoEnvironments();
 
