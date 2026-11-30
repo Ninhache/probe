@@ -100,6 +100,32 @@ type RawService = Record<string, unknown>;
 const servicesOf = (raw: RawConfig): Record<string, unknown> =>
   isMapping(raw.services) ? raw.services : {};
 
+/** Whether the base declares the service: removing it from the environment then means skipping it. */
+export const baseDeclares = (base: LoadedBase | undefined, name: string): boolean =>
+  base !== undefined && Object.hasOwn(servicesOf(base.raw), name);
+
+/**
+ * The services to write in an environment file: an entry that would only repeat its base, written `{}`, is
+ * left out, the base giving it whole.
+ */
+export function withoutEmpty(
+  base: LoadedBase | undefined,
+  services: Record<string, RawConfig>,
+): Record<string, RawConfig> {
+  return Object.fromEntries(
+    Object.entries(services).filter(
+      ([name, service]) => Object.keys(service).length > 0 || !baseDeclares(base, name),
+    ),
+  );
+}
+
+/** Where a service of an environment comes from, said in one line; `undefined` for one of its own. */
+export function originOf(base: LoadedBase | undefined, inherited: Inherited, name: string) {
+  const keys = inherited[name];
+  if (!base || keys === undefined) return undefined;
+  return keys === true ? `from ${base.file}` : `${keys.join(", ")} from ${base.file}`;
+}
+
 const kindOf = (service: RawService) => service.type ?? "http";
 
 // Header names ignore case: the environment's `x-token` replaces the base's `X-Token`.

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ServiceFields } from "../checkers/types";
+import { baseDeclares, SKIP_KEY, withoutEmpty } from "../config/base";
 import type { ProbePaths } from "../config/discovery";
 import { loadConfig } from "../config/loader";
 import type { RawConfig } from "../config/migrations";
@@ -57,12 +58,16 @@ function withFields(service: RawConfig, fields: ServiceFields, current?: Service
   const type = next.type as ServiceKind | undefined;
   const keys = serviceKeys(type);
   const { defaults } = serviceRules(type);
-  if (fields.command !== undefined && !isDeepStrictEqual(fields.command, service.command)) {
+  // A value the base gives is not written again in the environment: only what changes is.
+  if (
+    fields.command !== undefined &&
+    !isDeepStrictEqual(fields.command, service.command ?? current?.command)
+  ) {
     next.command = fields.command;
   }
   // `url` says what host, port and path say: the config refuses both, one goes when the other comes.
   if (fields.url !== undefined) {
-    if (fields.url !== service.url) next.url = fields.url;
+    if (fields.url !== (service.url ?? current?.url)) next.url = fields.url;
   } else delete next.url;
   // What the type does not read would make the file refused: a service that changes type drops it.
   for (const key of Object.keys(next) as ServiceKey[]) if (!keys.has(key)) delete next[key];
@@ -104,12 +109,17 @@ export async function writeService(
 ): Promise<ServiceWritten | null> {
   const loaded = await loadConfig(paths);
   const services = rawServices(loaded);
-  const exists = Object.hasOwn(services, write.name);
+  // A service of the base is one of the environment too, unless the environment skips it.
+  const exists = Object.hasOwn(loaded.config.services, write.name);
   if (exists === (write.kind === "add")) return null;
-  const { [write.name]: previous, ...others } = services;
+  const { [write.name]: written, ...others } = services;
+  const previous = written?.[SKIP_KEY] === true ? undefined : written;
+  const skipped = baseDeclares(loaded.base, write.name);
   const next =
     write.kind === "remove"
-      ? others
+      ? skipped
+        ? { ...services, [write.name]: { [SKIP_KEY]: true } }
+        : others
       : {
           ...services,
           [write.name]: withUrls(
@@ -117,6 +127,6 @@ export async function writeService(
             write.urls,
           ),
         };
-  const { saved, warning } = await writeServices(loaded, next);
+  const { saved, warning } = await writeServices(loaded, withoutEmpty(loaded.base, next));
   return { config: saved.config, warning };
 }

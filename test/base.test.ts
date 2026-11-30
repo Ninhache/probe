@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { writeService } from "../src/commands/service-writes";
 import { type LoadedBase, mergeBase } from "../src/config/base";
 import type { ProbePaths } from "../src/config/discovery";
 import { environmentPaths } from "../src/config/environments";
@@ -234,5 +235,73 @@ describe("loading an environment with a base", () => {
     await expect(loadConfig(paths)).rejects.toThrow(
       "only an environment file (.probe/envs/) has a base",
     );
+  });
+});
+
+describe("writing a service of an environment with a base", () => {
+  const BASE = "schemaVersion: 1\nservices:\n  sso: { port: 9000, path: /health, timeout: 5 }\n";
+  const acme = async (envFile: string) => {
+    const paths = await withBase({ "bases/common.yml": BASE, "envs/acme.yml": envFile });
+    const target = await environmentPaths(paths, "acme");
+    const written = () => readFile(join(paths.dir, "envs", "acme.yml"), "utf8");
+    return { target, written };
+  };
+  const ENV = "schemaVersion: 1\nextends: common\nservices:\n  api: { port: 4000 }\n";
+
+  it("writes only the key an edit changes on an inherited service", async () => {
+    const { target, written } = await acme(ENV);
+
+    await writeService(target, {
+      kind: "edit",
+      name: "sso",
+      fields: { host: "localhost", port: 9443, path: "/health", expect: undefined },
+    });
+
+    expect(await written()).toBe(
+      "schemaVersion: 1\nextends: common\nservices:\n  api: { port: 4000 }\n  sso: { port: 9443 }\n",
+    );
+  });
+
+  it("writes nothing for an edit that changes nothing on an inherited service", async () => {
+    const { target, written } = await acme(ENV);
+
+    await writeService(target, {
+      kind: "edit",
+      name: "sso",
+      fields: { host: "localhost", port: 9000, path: "/health", expect: undefined },
+    });
+
+    expect(await written()).toBe(ENV);
+  });
+
+  it("leaves out a service of the base it removes, with skip", async () => {
+    const { target, written } = await acme(ENV);
+
+    await writeService(target, { kind: "remove", name: "sso" });
+
+    expect(await written()).toBe(
+      "schemaVersion: 1\nextends: common\nservices:\n  api: { port: 4000 }\n  sso: { skip: true }\n",
+    );
+    expect(Object.keys((await loadConfig(target)).config.services)).toEqual(["api"]);
+  });
+
+  it("removes a service of its own entirely", async () => {
+    const { target, written } = await acme(ENV);
+
+    await writeService(target, { kind: "remove", name: "api" });
+
+    expect(await written()).toBe("schemaVersion: 1\nextends: common\nservices:\n  {}\n");
+  });
+
+  it("refuses to add a service the base already gives", async () => {
+    const { target } = await acme(ENV);
+
+    const result = await writeService(target, {
+      kind: "add",
+      name: "sso",
+      fields: { port: 1, expect: undefined },
+    });
+
+    expect(result).toBeNull();
   });
 });
