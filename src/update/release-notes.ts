@@ -15,6 +15,15 @@ export const IMPORTANT_KINDS: readonly NoteKind[] = ["schema", "completion", "br
  */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: "1.11.0",
+    items: [
+      {
+        kind: "info",
+        text: "local.yml and the backups are kept out of git by .probe/.gitignore; probe no longer edits the .gitignore of your project.",
+      },
+    ],
+  },
+  {
     version: "1.10.0",
     items: [
       {
