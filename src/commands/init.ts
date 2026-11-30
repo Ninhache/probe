@@ -1,16 +1,14 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
 import { defineCommand } from "citty";
 import { pathsFor } from "../config/discovery";
+import { ignoreLocalFiles } from "../config/local";
 import { CURRENT_SCHEMA_VERSION } from "../config/schema";
-import { BACKUP_GLOB, configJsonSchemaUrl, LOCAL_FILE, PROBE_DIR } from "../constants";
+import { configJsonSchemaUrl, PROBE_DIR } from "../constants";
 import { ProbeError } from "../errors";
 import { isInteractive } from "../ui/terminal";
 import { offerDetected } from "./detected";
 import { openProject } from "./shared";
-
-const IGNORED = [`${PROBE_DIR}/${LOCAL_FILE}`, `${PROBE_DIR}/${BACKUP_GLOB}`];
 
 // The first line lets editors complete and check the file.
 const INITIAL_CONFIG = `# yaml-language-server: $schema=${configJsonSchemaUrl(CURRENT_SCHEMA_VERSION)}
@@ -19,16 +17,6 @@ schemaVersion: ${CURRENT_SCHEMA_VERSION}
 services: {}
 `;
 
-export async function ignoreLocalFiles(root: string): Promise<void> {
-  const file = join(root, ".gitignore");
-  const current = existsSync(file) ? await readFile(file, "utf8") : "";
-  const lines = current.split("\n").map((line) => line.trim());
-  const missing = IGNORED.filter((entry) => !lines.includes(entry));
-  if (missing.length === 0) return;
-  const separator = current === "" || current.endsWith("\n") ? "" : "\n";
-  await writeFile(file, `${current}${separator}${missing.join("\n")}\n`);
-}
-
 export async function initProject(root: string): Promise<void> {
   const paths = pathsFor(root);
   if (existsSync(paths.dir)) {
@@ -36,13 +24,13 @@ export async function initProject(root: string): Promise<void> {
   }
   await mkdir(paths.dir);
   await writeFile(paths.config, INITIAL_CONFIG);
-  await ignoreLocalFiles(paths.root);
+  await ignoreLocalFiles(paths);
 }
 
 export default defineCommand({
   meta: {
     name: "init",
-    description: "Create .probe/ and the .gitignore entries",
+    description: "Create .probe/ and its .gitignore",
   },
   async run() {
     await initProject(process.cwd());

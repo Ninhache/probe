@@ -109,7 +109,7 @@ const addDown = (root: string) =>
   probe(root, "add", "down", "-p", String(closedPort), "--host", "127.0.0.1");
 
 describe("probe init", () => {
-  it("creates the config and the .gitignore entries, and no Makefile", async () => {
+  it("creates the config and the .gitignore of .probe/, and no Makefile", async () => {
     const root = await project();
 
     const config = await readFile(join(root, ".probe", "config.yml"), "utf8");
@@ -117,22 +117,20 @@ describe("probe init", () => {
       /^# yaml-language-server: \$schema=https:\/\/cdn\.jsdelivr\.net\/npm\/@ninhache\/probe@latest\/schema\/config\.v1\.json\n/,
     );
     expect(config).toContain("schemaVersion: 1\nservices: {}\n");
-    expect(await readdir(root)).toEqual([".gitignore", ".probe"]);
-    expect(await readdir(join(root, ".probe"))).toEqual(["config.yml"]);
-    expect(await readFile(join(root, ".gitignore"), "utf8")).toBe(
-      ".probe/local.yml\n.probe/*.bak.yml\n",
+    expect(await readdir(root)).toEqual([".probe"]);
+    expect(await readdir(join(root, ".probe"))).toEqual([".gitignore", "config.yml"]);
+    expect(await readFile(join(root, ".probe", ".gitignore"), "utf8")).toBe(
+      "# Written by probe: these files stay on this machine.\nlocal.yml\n*.bak.yml\n",
     );
   });
 
-  it("appends to an existing .gitignore without duplicating", async () => {
+  it("should leave the .gitignore of the project as it is", async () => {
     const root = await tempDir();
-    await writeFile(join(root, ".gitignore"), "node_modules\n.probe/local.yml");
+    await writeFile(join(root, ".gitignore"), "/*\n!/src/");
 
     await probe(root, "init");
 
-    expect(await readFile(join(root, ".gitignore"), "utf8")).toBe(
-      "node_modules\n.probe/local.yml\n.probe/*.bak.yml\n",
-    );
+    expect(await readFile(join(root, ".gitignore"), "utf8")).toBe("/*\n!/src/");
   });
 
   it("keeps the link to the JSON Schema when a service is added", async () => {
@@ -160,8 +158,8 @@ describe("probe add / rm / ls", () => {
     expect((await addApi(root)).code).toBe(0);
     expect((await probe(root, "rm", "api")).code).toBe(0);
 
-    expect(await readdir(root)).toEqual([".gitignore", ".probe"]);
-    expect(await readdir(join(root, ".probe"))).toEqual(["config.yml"]);
+    expect(await readdir(root)).toEqual([".probe"]);
+    expect(await readdir(join(root, ".probe"))).toEqual([".gitignore", "config.yml"]);
   });
 
   it("leaves a Makefile that has no probe block as it is", async () => {

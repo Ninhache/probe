@@ -8,7 +8,6 @@ import { LOCAL_FILE, PROBE_DIR } from "../constants";
 import { ProbeError } from "../errors";
 import { askSecret } from "../ui/prompt";
 import { isInteractive } from "../ui/terminal";
-import { ignoreLocalFiles } from "./init";
 import { ENVIRONMENT_ARG, openProject } from "./shared";
 
 const LOCAL = `${PROBE_DIR}/${LOCAL_FILE}`;
@@ -134,8 +133,6 @@ export default defineCommand({
       console.log("Nothing kept.");
       return;
     }
-    // Before the value is written: the file that holds it must never be committed.
-    await ignoreLocalFiles(paths.root);
     if (!(await writeVariable(paths, name, value))) throw unreadable();
     console.log(`Kept ${name} in ${LOCAL}${forEnvironment(environment)}, for this machine only.`);
     if (process.env[name]) {

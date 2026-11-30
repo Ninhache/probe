@@ -26,7 +26,7 @@ prints the table and exits: `0` all up, `1` a service is down.
 
 ## probe init
 
-Creates `.probe/` in this directory and adds the `.gitignore` entries. On a terminal it then proposes the
+Creates `.probe/` in this directory, with a `.gitignore` that keeps `local.yml` out of git. On a terminal it then proposes the
 services it finds: see [Discover](features/discover.md).
 
 ## probe add

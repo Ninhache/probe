@@ -2,10 +2,12 @@ import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/
 import { dirname, join } from "node:path";
 import { type Document, isMap, isScalar, parseDocument, type YAMLMap } from "yaml";
 import {
+  BACKUP_GLOB,
   DASHBOARD_INTERVAL_SECONDS,
   DEFAULT_TIMEOUT_SECONDS,
   LOCAL_DRAFT_FILE,
   LOCAL_ENVIRONMENTS_KEY,
+  LOCAL_FILE,
   LOCAL_FILE_MODE,
   LOCAL_VARIABLES_KEY,
   MAX_TIMEOUT_SECONDS,
@@ -165,6 +167,16 @@ export function changedPreferences(
   return changed;
 }
 
+/** What stays on this machine, ignored from `.probe/` itself: the project's own `.gitignore` is never touched. */
+const LOCAL_GITIGNORE = `# Written by probe: these files stay on this machine.\n${LOCAL_FILE}\n${BACKUP_GLOB}\n`;
+
+/** Writes `.probe/.gitignore` once; one that is already there, edited or not, is left alone. */
+export async function ignoreLocalFiles(paths: ProbePaths): Promise<void> {
+  await writeFile(join(paths.dir, ".gitignore"), LOCAL_GITIGNORE, { flag: "wx" }).catch((error) => {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  });
+}
+
 /** Edits the parsed `local.yml`: true to write it, null when nothing changed, false when unsafe. */
 type LocalEdit = (doc: Document) => boolean | null;
 
@@ -175,6 +187,8 @@ async function editLocal(paths: ProbePaths, edit: LocalEdit): Promise<boolean> {
   if (doc.contents !== null && !isMap(doc.contents)) return false;
   const outcome = edit(doc);
   if (outcome !== true) return outcome === null;
+  // Before anything is written: the file may hold secrets and must never be committed.
+  await ignoreLocalFiles(paths);
   // A map emptied by the edit would be written as `{}`: an empty file says the same.
   const { contents } = doc;
   const empty = isMap(contents) && contents.items.length === 0 && !contents.comment;

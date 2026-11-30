@@ -1,6 +1,5 @@
 import { rm as removeFile } from "node:fs/promises";
 import { environmentFile } from "../commands/env-create";
-import { ignoreLocalFiles } from "../commands/init";
 import {
   type ParameterWrite,
   type ParameterWritten,
@@ -55,11 +54,6 @@ export function dashboardWrites(paths: ProbePaths, initial: DashboardSettings) {
     const { config } = await loadConfig(paths, { log: () => {} });
     return { config, undone: `${word[0]?.toUpperCase()}${word.slice(1)}: ${outcome.label}` };
   };
-  const keepVariable = async (target: ProbePaths, name: string, value: string) => {
-    // Before the value is written: the file that holds it must never be committed.
-    await ignoreLocalFiles(paths.root);
-    return writeVariable(target, name, value);
-  };
   return {
     saves,
     writes: {
@@ -79,7 +73,7 @@ export function dashboardWrites(paths: ProbePaths, initial: DashboardSettings) {
         } catch (error) {
           return (error as Error).message;
         }
-        return saveLocal(() => keepVariable(target, name, value));
+        return saveLocal(() => writeVariable(target, name, value));
       },
       onVariableRemove: async (name: string, env?: string) => {
         let target = paths;
@@ -131,7 +125,7 @@ export function dashboardWrites(paths: ProbePaths, initial: DashboardSettings) {
         );
         // After the config: a service that was not written leaves no secret behind.
         for (const [name, value] of written ? Object.entries(secrets) : [])
-          failure = (await saveLocal(() => keepVariable(target, name, value))) ?? failure;
+          failure = (await saveLocal(() => writeVariable(target, name, value))) ?? failure;
         return { failure, ...(written as ServiceWritten | null) };
       },
       onParameterWrite: async (write: ParameterWrite) => {
