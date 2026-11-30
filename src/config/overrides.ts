@@ -92,8 +92,8 @@ const pathAndSearch = (path: string): [string, string] => {
   return at === -1 ? [path, ""] : [path.slice(0, at), path.slice(at)];
 };
 
-// A `url` in config.yml stays one: host, port or path from local.yml change it, its scheme kept.
-function withAddress(url: string, { host, port, path }: Override): string | undefined {
+// A `url` stays one: host, port or path written over it change it, its scheme kept.
+export function withAddress(url: string, { host, port, path }: Override): string | undefined {
   const next = new URL(url);
   if (host !== undefined) {
     next.hostname = String(host);

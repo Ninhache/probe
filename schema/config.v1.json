@@ -255,6 +255,10 @@
               },
               "contains": {
                 "type": "string"
+              },
+              "skip": {
+                "const": true,
+                "description": "Leaves out the service of the base, here."
               }
             },
             "additionalProperties": false
@@ -264,6 +268,11 @@
           "type": "null"
         }
       ]
+    },
+    "extends": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$",
+      "description": "The base this environment file is merged on: .probe/bases/<name>.yml."
     }
   },
   "required": [

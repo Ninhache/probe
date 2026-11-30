@@ -32,6 +32,49 @@ probe env staging --empty        # or with no service: schemaVersion and an empt
 `--empty` copies nothing and conflicts with `--from`. To delete an environment, remove its file, or press `D` on
 its tab in the dashboard: the values `local.yml` keeps for it stay, and `z` brings the file back.
 
+## A shared base
+
+When several environments share services (one file per client and stage, say), write those services once in a
+base, and let each environment name it:
+
+```yaml
+# .probe/bases/common.yml
+schemaVersion: 1
+services:
+  sso: { url: https://sso.example.com/health, headers: { Accept: application/json } }
+  api: { path: /health, timeout: 5 }
+  cache: { type: redis, port: 6379 }
+```
+
+```yaml
+# .probe/envs/acme-prod.yml
+schemaVersion: 1
+extends: common
+services:
+  api: { host: api.acme.example.com, port: 8080 }
+  cache: { skip: true }
+```
+
+`acme-prod` checks `sso` as the base writes it, `api` with the base's path and timeout on its own host, and no
+`cache`. The base is merged under the file, service by service and key by key, the file winning:
+
+- a service the file does not name is the base's, whole;
+- `skip: true`, alone, leaves out a service of the base;
+- a service of another `type` is the file's alone;
+- `headers` and `env` merge name by name; every other key replaces the base's, lists and `urls` included;
+- `host`, `port` or `path` over a base `url` change that url; a `url` replaces the base's address.
+
+A base is written like `config.yml`, and its services may be partial: only the merge has to be complete.
+It has no `extends` of its own, and `config.yml` has no base. A base holds no value: `${API_TOKEN}` in it is
+looked up for the environment being checked, so one environment never gets another's secret.
+
+`probe ls --env acme-prod` marks a service the base gives whole with `base common`; the dashboard's detail panel
+says which keys come from the base. On an environment's tab, `e` writes only what changes into the environment's
+file, and `d` on a service of the base writes `skip: true`: the base itself is edited by hand.
+`probe env acme-dev --from acme-prod` copies the file as written, `extends` included.
+
+Bases need `probe` 1.12.0 or later.
+
 ## Which commands take `--env`
 
 | Takes `--env`                                  | Local services only |

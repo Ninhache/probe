@@ -14,6 +14,7 @@ import type { Modal } from "../../tui/modal";
 import type { Screen } from "../../tui/screen";
 import { defaultTheme as t } from "../../tui/theme";
 import { pad } from "../../tui/width";
+import { truncate } from "../../ui/terminal";
 import { detailLines } from "../detail";
 import {
   foldSpans,
@@ -224,9 +225,15 @@ export function detailPanel(
     const result = tracker.result(service, env);
     const history = (tracker.history(service, env)?.toArray() ?? []).map((s) => s.latencyMs);
     const room = Math.max(4, area.h - 2 - MARGIN * 2 - extra());
-    return result
+    const shown = result
       ? detailLines(result, history, { unicode: true, width: width - 2 - PAD * 2, room })
       : [{ id: "wait", text: "no result yet", tone: "dim" as const }];
+    const origin = view.origins?.get(env)?.[service];
+    if (origin === undefined) return shown;
+    return [
+      ...shown,
+      { id: "origin", text: truncate(origin, width - 2 - PAD * 2), tone: "dim" as const },
+    ];
   };
   // The response view: the whole of the last answer, scrolled instead of cut.
   let responding = false;

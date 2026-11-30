@@ -5,6 +5,8 @@ export const CONFIG_FILE = "config.yml";
 export const LOCK_FILE = "lock.yml";
 export const LOCAL_FILE = "local.yml";
 export const ENVIRONMENTS_DIR = "envs";
+/** Where the bases an environment names with `extends` live: none of them is an environment. */
+export const BASES_DIR = "bases";
 /** Where `w` saves the responses; it holds its own `.gitignore`, the project's is never touched. */
 export const TRACES_DIR = "traces";
 export const LOCAL_ENVIRONMENT = "local";

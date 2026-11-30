@@ -10,6 +10,7 @@ import { type Terminal, truncate } from "./terminal";
 const GAP = "  ";
 const SKIPPED = "skipped";
 const LOCAL = "local";
+const BASE = "base";
 
 function width(values: string[]): number {
   return Math.max(0, ...values.map((value) => value.length));
@@ -78,6 +79,8 @@ export function formatServices(
   skipped: ReadonlySet<string> = new Set(),
   /** The keys whose value comes from local.yml, by service, none for one it adds: named, their values are shown above. */
   local: Readonly<Record<string, readonly string[]>> = {},
+  /** The base each service comes from whole, by service: one the environment changes is its own. */
+  based: Readonly<Record<string, string>> = {},
 ): string {
   const colors = createColors(terminal.color);
   const rows = Object.entries(config.services).map(([name, service]) => ({
@@ -94,6 +97,7 @@ export function formatServices(
       (service.headers ? `${GAP}sends ${Object.keys(service.headers).join(", ")}` : "") +
       (service.env ? `${GAP}sets ${Object.keys(service.env).join(", ")}` : "") +
       (service.tags?.length ? `${GAP}tags ${service.tags.join(", ")}` : "") +
+      (based[name] === undefined ? "" : `${GAP}${BASE} ${based[name]}`) +
       (local[name] === undefined ? "" : `${GAP}${LOCAL}${localKeys(local[name])}`) +
       (skipped.has(name) ? `${GAP}${SKIPPED}` : ""),
   }));

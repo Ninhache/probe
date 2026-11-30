@@ -77,6 +77,12 @@ export type LiveState = Pick<ViewState, "settings" | "skipped" | "timeouts" | "s
 
 /** Told the services local.yml adds to an environment, as a pass starts. */
 export type OnAdded = (env: string, names: ReadonlySet<string>) => void;
+/** An environment file was read: as declared, and where the services its base gives come from. */
+export type OnLoaded = (
+  env: string,
+  declared: Config,
+  origins?: Readonly<Record<string, string>>,
+) => void;
 
 const addedNames = (declared: Config, checked: Config): ReadonlySet<string> =>
   new Set(Object.keys(checked.services).filter((name) => !Object.hasOwn(declared.services, name)));
@@ -85,15 +91,21 @@ const addedNames = (declared: Config, checked: Config): ReadonlySet<string> =>
 export function sourceCheck(
   source: EnvironmentSource,
   live: () => LiveState,
-  onLoaded: (env: string, declared: Config) => void,
+  onLoaded: OnLoaded,
   cwd?: string,
   onAdded: OnAdded = () => {},
 ): EnvironmentCheck {
   return {
     name: source.name,
     run: async (signal) => {
-      const { config: declared, variables: loaded, skipped, overrides } = await source.load();
-      onLoaded(source.name, declared);
+      const {
+        config: declared,
+        variables: loaded,
+        skipped,
+        overrides,
+        origins,
+      } = await source.load();
+      onLoaded(source.name, declared, origins);
       const checked = withOverrides(declared, overrides);
       onAdded(source.name, addedNames(declared, checked));
       const now = live();
@@ -124,7 +136,7 @@ export function environmentChecks(
     skipped: options.skipped ?? new Set(),
     timeouts: {},
   }),
-  onLoaded: (env: string, declared: Config) => void = () => {},
+  onLoaded: OnLoaded = () => {},
   onAdded: OnAdded = () => {},
 ): EnvironmentCheck[] {
   const { environments, variables } = options;
@@ -267,8 +279,10 @@ export function openNativeDashboard(options: NativeDashboardOptions): Promise<vo
   const checks = environmentChecks(
     live,
     () => view,
-    (env, declared) => {
+    (env, declared, origins = {}) => {
       loaded.set(env, declared);
+      view.origins ??= new Map();
+      view.origins.set(env, origins);
       editing.observe?.(env, declared);
       view.choices = merge();
     },
