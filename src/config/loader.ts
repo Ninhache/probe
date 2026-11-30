@@ -2,6 +2,7 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { type Document, parseDocument } from "yaml";
 import { ProbeError } from "../errors";
+import { type Inherited, type LoadedBase, mergeBase, readBase } from "./base";
 import type { ProbePaths } from "./discovery";
 import {
   formatIssues,
@@ -27,6 +28,10 @@ export interface LoadedConfig {
   doc: Document;
   paths: ProbePaths;
   migratedFrom: number | null;
+  /** The base the file names with `extends`, merged under it in `config`; `raw` is the file alone. */
+  base?: LoadedBase;
+  /** What `config` takes from the base, per service: empty without a base. */
+  inherited: Inherited;
 }
 
 async function readDocument(paths: ProbePaths): Promise<{ doc: Document; raw: RawConfig }> {
@@ -56,19 +61,27 @@ async function readDocument(paths: ProbePaths): Promise<{ doc: Document; raw: Ra
   return { doc, raw: raw as RawConfig };
 }
 
-function validate(raw: RawConfig, paths: ProbePaths, options: MigrationOptions): Config {
+// With a base, the file alone may be partial: what is checked is the merge.
+function validate(
+  raw: RawConfig,
+  paths: ProbePaths,
+  options: MigrationOptions,
+  base: LoadedBase | undefined,
+): { config: Config; inherited: Inherited } {
   const target = options.target ?? CURRENT_SCHEMA_VERSION;
   const schema = (options.schemas ?? shippedSchemas)[target];
   if (!schema) throw new ProbeError("MIGRATION_MISSING", `no schema for config v${target}.`);
-  const result = schema.safeParse(raw);
+  const merged = mergeBase(base, raw, paths.config);
+  const result = schema.safeParse(merged.raw);
   if (!result.success) {
+    const file = base ? `${paths.config} (on its base ${base.file})` : paths.config;
     throw new ProbeError(
       "CONFIG_INVALID",
-      `${paths.config} is invalid:\n${formatIssues(result.error)}`,
+      `${file} is invalid:\n${formatIssues(result.error)}`,
       paths.config,
     );
   }
-  return result.data as Config;
+  return { config: result.data as Config, inherited: merged.inherited };
 }
 
 export function backupPath(paths: ProbePaths, version: number): string {
@@ -90,7 +103,8 @@ export async function loadConfig(
 ): Promise<LoadedConfig> {
   const { doc, raw } = await readDocument(paths);
   const { config: migrated, plan } = runMigrations(raw, options);
-  const config = validate(migrated, paths, options);
+  const base = await readBase(paths, migrated, paths.config, options);
+  const { config, inherited } = validate(migrated, paths, options, base);
 
   if (plan) {
     const backup = backupPath(paths, plan.from);
@@ -103,7 +117,15 @@ export async function loadConfig(
     );
   }
 
-  return { config, raw: migrated, doc, paths, migratedFrom: plan?.from ?? null };
+  return {
+    config,
+    raw: migrated,
+    doc,
+    paths,
+    migratedFrom: plan?.from ?? null,
+    ...(base ? { base } : {}),
+    inherited,
+  };
 }
 
 export async function saveConfig(
@@ -111,10 +133,10 @@ export async function saveConfig(
   raw: RawConfig,
   options: MigrationOptions = {},
 ): Promise<LoadedConfig> {
-  const config = validate(raw, loaded.paths, options);
+  const { config, inherited } = validate(raw, loaded.paths, options, loaded.base);
   reconcileDocument(loaded.doc, raw);
   await writeFile(loaded.paths.config, loaded.doc.toString());
-  return { ...loaded, config, raw };
+  return { ...loaded, config, raw, inherited };
 }
 
 // The file is read again first: an edit made since the caller loaded it is kept.

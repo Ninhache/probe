@@ -500,6 +500,20 @@ export const configSchemaV1 = z
 
 export type Config = z.infer<typeof configSchemaV1>;
 
+/**
+ * A base named by `extends`: shaped like config.yml, each value checked alone.
+ * A service may be partial there: only the environment merged on top of it has to be complete.
+ */
+export const baseSchemaV1 = z.strictObject({
+  schemaVersion: z.literal(1),
+  parameters: z
+    .record(z.string().regex(SERVICE_NAME_PATTERN, NAME_EXPECTED), parameterSchemaV1)
+    .nullish(),
+  services: z
+    .record(z.string().regex(SERVICE_NAME_PATTERN, NAME_EXPECTED), serviceObjectV1)
+    .nullish(),
+});
+
 export type SchemaTable = Record<number, z.ZodType>;
 
 export const schemas: SchemaTable = {

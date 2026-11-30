@@ -208,6 +208,31 @@ describe("probe check --env", () => {
     expect(result.stdout + result.stderr).not.toContain(SECRET);
   });
 
+  it("never sends one environment, through a base they share, the value local.yml keeps for another", async () => {
+    const paths = await project({
+      "acme.yml": "schemaVersion: 1\nextends: common\nservices: {}\n",
+      "globex.yml": "schemaVersion: 1\nextends: common\nservices: {}\n",
+    });
+    await mkdir(join(paths.dir, "bases"));
+    await writeFile(
+      join(paths.dir, "bases", "common.yml"),
+      config(
+        `  api:\n    host: 127.0.0.1\n    port: ${port}\n    path: /prod\n    headers:\n      X-Api-Key: \${API_KEY}\n`,
+      ),
+    );
+    await writeFile(paths.local, `envs:\n  acme:\n    variables:\n      API_KEY: ${SECRET}\n`);
+
+    const globex = await probe(paths.root, ["check", "--env", "globex", "--json"]);
+
+    expect(globex.code).toBe(1);
+    expect(seen).toEqual([]);
+    expect(JSON.parse(globex.stdout)[0]).toMatchObject({ ok: false, error: "API_KEY is not set" });
+    expect(globex.stdout + globex.stderr).not.toContain(SECRET);
+    // The service of the base gets the value under the name it was set for.
+    expect((await probe(paths.root, ["check", "--env", "acme"])).code).toBe(0);
+    expect(seen).toEqual(["/prod"]);
+  });
+
   it("never sends one environment the value local.yml keeps for another", async () => {
     const keyed = (path: string) =>
       config(
