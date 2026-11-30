@@ -133,6 +133,8 @@ export interface ViewState {
   parameterAt?: string;
   /** Services can be added from here: the empty list says how. */
   canAdd?: boolean;
+  /** Per environment, where each service its base gives comes from: the detail panel says it. */
+  origins?: Map<string, Readonly<Record<string, string>>>;
   /** A new environment can be created from here: the tab bar ends with `+ env`. */
   canCreateEnvironment?: boolean;
   /** Parameters can be written from here: the bar offers the panel even when none is declared. */

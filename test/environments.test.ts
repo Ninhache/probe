@@ -208,6 +208,25 @@ describe("probe check --env", () => {
     expect(result.stdout + result.stderr).not.toContain(SECRET);
   });
 
+  it("marks in ls a service the base gives whole, not one the environment changes", async () => {
+    const paths = await project({
+      "acme.yml": "schemaVersion: 1\nextends: common\nservices:\n  api: { port: 4000 }\n",
+    });
+    await mkdir(join(paths.dir, "bases"));
+    await writeFile(
+      join(paths.dir, "bases", "common.yml"),
+      config("  sso: { port: 9000 }\n  api: { path: /health }\n"),
+    );
+
+    const listed = await probe(paths.root, ["ls", "--env", "acme"]);
+    const line = (name: string) => listed.stdout.split("\n").find((row) => row.startsWith(name));
+
+    expect(listed.code).toBe(0);
+    expect(line("sso")).toContain("base common");
+    expect(line("api")).toContain("localhost:4000/health");
+    expect(line("api")).not.toContain("base common");
+  });
+
   it("never sends one environment, through a base they share, the value local.yml keeps for another", async () => {
     const paths = await project({
       "acme.yml": "schemaVersion: 1\nextends: common\nservices: {}\n",

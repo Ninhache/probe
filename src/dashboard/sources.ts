@@ -1,3 +1,4 @@
+import { originOf } from "../config/base";
 import type { ProbePaths } from "../config/discovery";
 import { environmentPaths } from "../config/environments";
 import { loadConfig } from "../config/loader";
@@ -21,6 +22,8 @@ export interface EnvironmentSource {
     variables: Variables;
     skipped: ReadonlySet<string>;
     overrides: ServiceOverrides;
+    /** Where each service comes from, by service, when the file has a base: one of its own is absent. */
+    origins: Readonly<Record<string, string>>;
   }>;
 }
 
@@ -40,6 +43,12 @@ export function environmentSource(
         variables: await loadVariables(found, env),
         skipped: await readSkippedServices(found),
         overrides: await readServiceOverrides(found),
+        origins: Object.fromEntries(
+          Object.keys(loaded.config.services).flatMap((service) => {
+            const origin = originOf(loaded.base, loaded.inherited, service);
+            return origin === undefined ? [] : [[service, origin]];
+          }),
+        ),
       };
     },
   };

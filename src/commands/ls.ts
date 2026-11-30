@@ -17,7 +17,7 @@ export default defineCommand({
   meta: { name: "ls", description: "List services" },
   args: { env: ENVIRONMENT_ARG, set: SET_ARG },
   async run({ args, rawArgs }) {
-    const { config: declared, paths } = await openProject(args.env);
+    const { config: declared, paths, base, inherited } = await openProject(args.env);
     const { config: reached, overrides } = await reachedServices(paths, declared);
     const config = applySelection(reached, selectionFrom(reached, rawArgs));
     if (Object.keys(config.services).length === 0) {
@@ -32,6 +32,12 @@ export default defineCommand({
         return keys.length > 0 || added ? [[name, keys]] : [];
       }),
     );
-    console.log(formatServices(config, stdoutTerminal(), await readSkippedServices(paths), local));
+    const based = Object.fromEntries(
+      Object.keys(config.services).flatMap((name) =>
+        base && inherited[name] === true ? [[name, base.name]] : [],
+      ),
+    );
+    const skipped = await readSkippedServices(paths);
+    console.log(formatServices(config, stdoutTerminal(), skipped, local, based));
   },
 });
